@@ -35,10 +35,13 @@ export class MembershipRequests {
    * - `via`: what asks for them, such as `opspile`; the card says so.
    * - `message`: the request in words, kept with it. Optional.
    * - `serviceUrl`: the Bot Connector to answer through. Optional.
+   * - `quiet`: answer nobody in Teams, neither now nor once a request is reviewed: the caller
+   *   tells the person itself (opspile's "Request to join", for one, where admin-bot's answer
+   *   would show the customer of the thread who asks to join). Optional.
    *
    * Returns `{ ok, created: [{ id, email }], skipped: [email], failed: [{ email, error }],
    * replied }`, `replied` telling whether admin-bot's answer reached the thread (it must be
-   * installed in the team), or `{ ok: false, error }` when the input is wrong.
+   * installed in the team; false when `quiet`), or `{ ok: false, error }` when the input is wrong.
    */
   async submit(input = {}) {
     const { env } = this;
@@ -72,6 +75,7 @@ export class MembershipRequests {
     } catch (err) {
       return { ok: false, error: `team ${teamId} could not be read: ${err.message}` };
     }
+    const quiet = input.quiet === true;
     const serviceUrl = String(input.serviceUrl || SERVICE_URL);
     const result = await this.deps.submit(env, {
       action,
@@ -84,10 +88,11 @@ export class MembershipRequests {
       requesterEmail: requester.email ? String(requester.email).toLowerCase() : null,
       originalMessage: input.message ? String(input.message).slice(0, 2000) : null,
       conversationId,
-      serviceUrl,
+      // A request without a Bot Connector is answered nowhere once it is reviewed (src/slack.js).
+      serviceUrl: quiet ? null : serviceUrl,
       via,
     });
-    const text = replyText(action, result);
+    const text = quiet ? '' : replyText(action, result);
     let replied = false;
     if (text) {
       replied = await this.deps.reply({ serviceUrl, conversation: { id: conversationId } }, env, text)
@@ -97,7 +102,7 @@ export class MembershipRequests {
         });
     }
     console.log(JSON.stringify({
-      event: 'rpc-submit', via, action, created: result.created.length,
+      event: 'rpc-submit', via, action, quiet, created: result.created.length,
       skipped: result.skipped.length, failed: result.failed.length, replied,
     }));
     return {
