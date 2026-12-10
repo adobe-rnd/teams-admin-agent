@@ -82,6 +82,17 @@ test('submit: says when admin-bot could not answer in the thread', async () => {
   assert.equal(out.replied, false);
 });
 
+test('submit: quiet files the request and answers nobody, now or once it is reviewed', async () => {
+  const { rpc, calls } = setup();
+  const out = await rpc.submit({ ...valid, quiet: true });
+  assert.equal(out.ok, true);
+  assert.equal(out.replied, false);
+  assert.deepEqual(out.created, [{ id: 1, email: 'someone@example.com' }]);
+  assert.equal(calls.submit[0].serviceUrl, null);
+  assert.equal(calls.submit[0].conversationId, THREAD);
+  assert.equal(calls.reply.length, 0);
+});
+
 test('submitRequests: skips people who are already members, and cards the rest', async () => {
   const rows = [];
   const env = {

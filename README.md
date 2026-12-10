@@ -105,11 +105,12 @@ const out = await env.TEAMS_ADMIN.submit({
   requester: { name: 'Jane Smith', email: 'jane@co.com', aadObjectId: '…' },  // who asked
   via: 'opspile',                                  // shown on the card: "jane@co.com (via opspile)"
   message: 'can you add alice@co.com?',            // optional, kept with the request
+  quiet: false,                                    // optional: true answers nobody in Teams
 });
 // { ok: true, created: [{ id, email }], skipped: [email], failed: [{ email, error }], replied }
 ```
 
-It takes the same path as a mention (`src/requests.js`): already-members are skipped, each other email gets a D1 row and an approval card in `SLACK_ADMIN_CHANNEL_ID`, and admin-bot answers in the Teams thread now and once each request is reviewed (`replied` is false when it could not, e.g. because admin-bot is not installed in the team). Nothing changes in Teams until an admin approves. A named entrypoint is reachable only through a binding, never over HTTP, so there is no secret to share.
+It takes the same path as a mention (`src/requests.js`): already-members are skipped, each other email gets a D1 row and an approval card in `SLACK_ADMIN_CHANNEL_ID`, and admin-bot answers in the Teams thread now and once each request is reviewed (`replied` is false when it could not, e.g. because admin-bot is not installed in the team). With `quiet: true` admin-bot answers nobody in Teams, neither now nor once a request is reviewed, and `replied` is false: the caller tells the person itself (opspile's "Request to join" button, which would otherwise show the customer of the thread who asks to join). Nothing changes in Teams until an admin approves. A named entrypoint is reachable only through a binding, never over HTTP, so there is no secret to share.
 
 ### What you deploy vs. what's managed
 
